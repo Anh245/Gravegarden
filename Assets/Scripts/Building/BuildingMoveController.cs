@@ -35,6 +35,11 @@ public class BuildingMoveController : MonoBehaviour
     }
     private bool initialized;
     private int beganFrame;
+    private BuildingPlacement holdCandidate;
+    private Vector2 holdOrigin;
+    private float holdStarted;
+    private bool heldMove;
+    public static bool TouchCameraBlocked => current != null && (current.IsMoving || current.holdCandidate != null);
     public bool IsMoving => source!=null;
     private readonly List<RaycastResult> hits=new List<RaycastResult>();
 
@@ -102,6 +107,8 @@ public class BuildingMoveController : MonoBehaviour
     private void Update()
     {
         if(!initialized) return;
+        var touch = Touchscreen.current?.primaryTouch;
+        if (source == null && touch != null) TrackHold(touch);
         if(source==null)
         {
             // Unity object đã bị Destroy có thể còn phần preview cần dọn.
@@ -110,10 +117,22 @@ public class BuildingMoveController : MonoBehaviour
         }
         if(!ValidSource(source)) {CancelMove();return;}
         Mouse mouse=Mouse.current;
-        if(mouse==null) return;
-        Vector2 pointer=mouse.position.ReadValue();
+        bool usingTouch = touch != null && (touch.press.isPressed || touch.press.wasReleasedThisFrame || heldMove);
+        if (mouse == null && !usingTouch) return;
+        if (usingTouch && heldMove && !touch.press.isPressed && !touch.press.wasReleasedThisFrame)
+        {
+            CancelMove();
+            return;
+        }
+        Vector2 pointer = usingTouch ? touch.position.ReadValue() : mouse.position.ReadValue();
+        bool commit = usingTouch ? touch.press.wasReleasedThisFrame : mouse.leftButton.wasPressedThisFrame;
         BuildGrid grid=source.Grid;
-        if(!worldCamera.pixelRect.Contains(pointer) || IsOverUI(pointer)) {HidePreview(grid);return;}
+        if(!worldCamera.pixelRect.Contains(pointer) || IsOverUI(pointer))
+        {
+            HidePreview(grid);
+            if (heldMove && commit) CancelMove();
+            return;
+        }
         Ray ray=worldCamera.ScreenPointToRay(pointer);
         Plane plane=new Plane(Vector3.forward,new Vector3(0f,0f,grid.transform.position.z));
         if(!plane.Raycast(ray,out float distance)) {HidePreview(grid);return;}
@@ -131,13 +150,51 @@ public class BuildingMoveController : MonoBehaviour
             ghost.color=valid?new Color(0.3f,1f,0.4f,0.55f):new Color(1f,0.25f,0.25f,0.55f);
         }
         statusText.text=valid?"Chuột trái để đặt. Esc hoặc Hủy để giữ nguyên. Di chuyển miễn phí.":reason;
-        if(Time.frameCount<=beganFrame || !mouse.leftButton.wasPressedThisFrame) return;
+        if(Time.frameCount<=beganFrame || !commit) return;
         buildManager.BlockMoveClickForFrame();
-        if(!valid) {GameAudio.Play(GameSound.Reject);return;}
+        if(!valid) {GameAudio.Play(GameSound.Reject);if (heldMove) CancelMove();return;}
         if(!grid.TryMove(source,anchor,out reason)) {statusText.text=reason;return;}
         GameAudio.Play(GameSound.Placement);
         CancelMove();
+        buildManager.CheckpointWaves.MarkCheckpointDirty();
     }
+    private void TrackHold(UnityEngine.InputSystem.Controls.TouchControl touch)
+    {
+        if (!CanOperate || !touch.press.isPressed)
+        {
+            holdCandidate = null;
+            return;
+        }
+        Vector2 position = touch.position.ReadValue();
+        if (touch.press.wasPressedThisFrame)
+        {
+            holdOrigin = position;
+            holdStarted = Time.unscaledTime;
+            holdCandidate = null;
+            if (!worldCamera.pixelRect.Contains(position) || IsOverUI(position)) return;
+            foreach (RaycastHit2D hit in Physics2D.GetRayIntersectionAll(worldCamera.ScreenPointToRay(position)))
+            {
+                var candidate = hit.collider.GetComponentInParent<BuildingPlacement>();
+                if (!CanBegin(candidate)) continue;
+                holdCandidate = candidate;
+                break;
+            }
+            return;
+        }
+        foreach (var finger in Touchscreen.current.touches)
+            if (finger.press.isPressed && finger.touchId.ReadValue() != touch.touchId.ReadValue())
+            {
+                holdCandidate = null;
+                return;
+            }
+        if ((position - holdOrigin).sqrMagnitude > 18f * 18f) holdCandidate = null;
+        if (holdCandidate == null || Time.unscaledTime - holdStarted < 0.4f) return;
+        var placement = holdCandidate;
+        holdCandidate = null;
+        BeginMove(placement);
+        heldMove = IsMoving;
+    }
+
     private bool IsOverUI(Vector2 point)
     {
         if(EventSystem.current==null) return false;
@@ -154,6 +211,8 @@ public class BuildingMoveController : MonoBehaviour
     public void CancelMove()
     {
         rangePreviewVisible=false;
+        heldMove = false;
+        holdCandidate = null;
         bool hadMove=source!=null || ghost!=null || (movePanel!=null && movePanel.activeSelf);
         source=null;
         if(ghost!=null) {ghost.gameObject.SetActive(false);Destroy(ghost.gameObject);ghost=null;}

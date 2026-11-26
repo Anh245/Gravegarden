@@ -16,6 +16,9 @@ public sealed class GardenSaveData
     public int hallMaxHealth;
     public int completedWaves;
     public bool expanded;
+    public bool chapterVictoryPending;
+    public bool tutorialStepRecorded;
+    public int tutorialStep;
     public bool preparationRecorded;
     public double preparationSeconds;
     public HallSaveData[] halls;

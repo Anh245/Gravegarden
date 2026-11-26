@@ -17,6 +17,29 @@ public class GardenCameraController : MonoBehaviour
     [SerializeField] private float zoomStep = 0.75f;
 
     private Camera viewCamera;
+    private int touchId;
+    private bool touchAccepted;
+    private float pinchDistance;
+    private Vector2 pinchCenter;
+
+    public int DistrictAt(Vector3 point)
+    {
+        Bounds bounds = ground.bounds;
+        return point.y >= bounds.max.y ? 1 : point.y < bounds.min.y ? 2 : 0;
+    }
+
+    public void FocusOn(Transform target)
+    {
+        if (target == null || !isActiveAndEnabled) return;
+        Vector3 point = target.position;
+        point.z = transform.position.z;
+        transform.position = point;
+        GetSizeLimits(out float smallest, out float largest);
+        viewCamera.orthographicSize = Mathf.Lerp(smallest, largest, 0.65f);
+        dragging = touchAccepted = false;
+        pinchDistance = 0;
+        ClampToGround();
+    }
     private bool dragging;
     private Vector2 previousPointer;
     private readonly List<RaycastResult> pointerHits = new List<RaycastResult>();
@@ -50,7 +73,17 @@ public class GardenCameraController : MonoBehaviour
     {
         // Giới hạn góc nhìn cả khi không có chuột.
         ClampToGround();
-        if (Time.timeScale <= 0f) { dragging = false; return; }
+        if (Time.timeScale <= 0f)
+        {
+            dragging = touchAccepted = false;
+            pinchDistance = 0;
+            return;
+        }
+        if (HandleTouch())
+        {
+            ClampToGround();
+            return;
+        }
 
         Mouse mouse = Mouse.current;
         if (mouse == null)
@@ -103,7 +136,62 @@ public class GardenCameraController : MonoBehaviour
         ClampToGround();
     }
 
-    private bool IsPointerOverCanvasUI(Vector2 screenPosition)
+    private bool HandleTouch()
+    {
+        var screen = Touchscreen.current;
+        if (screen == null) return false;
+        var primary = screen.primaryTouch;
+        if (!primary.press.isPressed)
+        {
+            touchAccepted = false;
+            pinchDistance = 0;
+            return false;
+        }
+        Vector2 pointer = primary.position.ReadValue();
+        int id = primary.touchId.ReadValue();
+        if (primary.press.wasPressedThisFrame || id != touchId)
+        {
+            touchId = id;
+            touchAccepted = !IsPointerOverCanvasUI(pointer);
+            previousPointer = pointer;
+        }
+
+        Vector2 second = default;
+        bool twoFingers = false;
+        foreach (var touch in screen.touches)
+        {
+            if (!touch.press.isPressed || touch.touchId.ReadValue() == id) continue;
+            second = touch.position.ReadValue();
+            twoFingers = !IsPointerOverCanvasUI(second);
+            break;
+        }
+        if (touchAccepted && twoFingers)
+        {
+            Vector2 center = (pointer + second) * 0.5f;
+            float distance = Vector2.Distance(pointer, second);
+            if (pinchDistance > 1f && distance > 1f)
+            {
+                Vector3 anchor = ScreenToWorld(pinchCenter);
+                GetSizeLimits(out float smallest, out float largest);
+                viewCamera.orthographicSize = Mathf.Clamp(
+                    viewCamera.orthographicSize * pinchDistance / distance, smallest, largest);
+                transform.position += anchor - ScreenToWorld(center);
+            }
+            pinchCenter = center;
+            pinchDistance = distance;
+        }
+        else
+        {
+            if (touchAccepted && pinchDistance == 0f && primary.delta.ReadValue().sqrMagnitude > 0f
+                && !BuildingMoveController.TouchCameraBlocked)
+                transform.position += ScreenToWorld(previousPointer) - ScreenToWorld(pointer);
+            pinchDistance = 0f;
+        }
+        previousPointer = pointer;
+        return true;
+    }
+
+    public bool IsPointerOverCanvasUI(Vector2 screenPosition)
     {
         EventSystem current = EventSystem.current;
         if (current == null) return false;

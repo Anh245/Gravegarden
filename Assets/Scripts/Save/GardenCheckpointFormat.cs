@@ -5,6 +5,7 @@ public static class GardenCheckpointFormat
 {
     public const int Version = 2;
     public const string FileName = "gravegarden_checkpoint_v2.json";
+    public static string FileNameFor(string scenario) => scenario == "garden_v1" ? FileName : $"gravegarden_{scenario}_checkpoint.json";
     public const string Heart = "heart", Violet = "violet", Golden = "golden";
 
     public static HallSaveData[] CloneHalls(HallSaveData[] source)
@@ -26,6 +27,8 @@ public static class GardenCheckpointFormat
             error="Thời điểm lưu hoặc số dư không hợp lệ.";
         else if(!PreparationClock.Valid(data.preparationSeconds))
             error="Thời gian chuẩn bị trong bản lưu không hợp lệ.";
+        else if(data.tutorialStepRecorded && (data.tutorialStep < 0 || data.tutorialStep > (int)GardenTutorialProgress.Step.Complete))
+            error="Bước hướng dẫn trong bản lưu không hợp lệ.";
         else if(data.completedWaves<0 || data.completedWaves>=GodotEndlessPolicy.MaxSupportedWave)
             error="Số đợt đã hoàn thành không hợp lệ.";
         else if(data.halls==null || (data.halls.Length!=1 && data.halls.Length!=3))
@@ -47,6 +50,8 @@ public static class GardenCheckpointFormat
         {error="Máu HeartCrypt không khớp dữ liệu tổng.";return false;}
         if(data.expanded && (data.halls.Length!=3 || data.completedWaves<5))
         {error="Mở khu yêu cầu ba nhà và đã hoàn thành ít nhất5đợt.";return false;}
+        if(data.chapterVictoryPending && (!data.expanded || data.completedWaves != 5))
+        {error="Trạng thái hoàn thành chương không hợp lệ.";return false;}
         if(data.halls.Length==3 && !data.expanded && data.completedWaves>=5)
         {error="Đã hoàn thành đợt5 nhưng trạng thái khu chưa mở.";return false;}
         if(data.halls.Length==1 && (data.expanded || !ids.Contains(Heart)))

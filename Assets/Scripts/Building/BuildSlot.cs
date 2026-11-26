@@ -14,7 +14,7 @@ public class BuildSlot : MonoBehaviour, IPointerClickHandler
     [SerializeField] private bool requiresExpansion;
     public bool RequiresExpansion => requiresExpansion;
     public bool IsUnlocked => !requiresExpansion || (grid != null && grid.ExpansionUnlocked);
-    [SerializeField] private Color availableColor = new Color(0.2f, 0.8f, 1f, 0.25f);
+    [SerializeField] private Color availableColor = new Color(0.67f, 0.58f, 0.76f, 0.14f);
     [SerializeField] private Color blockedColor = new Color(0.4f, 0.4f, 0.4f, 0.15f);
 
     private bool occupied;

@@ -1,0 +1,105 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ab7afb79633c4842ad6ac017032abd8, type: 3}
+  m_Name: Waves
+  m_EditorClassIdentifier: Assembly-CSharp::MixedWaveSetDefinition
+  waves:
+  - displayName: "I / Qua c\u1ea7u"
+    groups:
+    - enemyPrefab: {fileID: 3329253420692774952, guid: e965f85d5e954cd799fe41e764a72d3a, type: 3}
+      count: 8
+      spawnInterval: 1.4
+      startDelay: 0
+      routeOverride: 1
+    - enemyPrefab: {fileID: 3329253420692774952, guid: e965f85d5e954cd799fe41e764a72d3a, type: 3}
+      count: 6
+      spawnInterval: 1.1
+      startDelay: 2.2
+      routeOverride: 2
+    completionReward: 118
+  - displayName: "I / S\u01b0\u01a1ng tr\u00e0n"
+    groups:
+    - enemyPrefab: {fileID: 8764539525629265966, guid: 0d1e512e931a4199bb2e573ae4a1aae0, type: 3}
+      count: 7
+      spawnInterval: 1.45
+      startDelay: 0
+      routeOverride: 2
+    - enemyPrefab: {fileID: 3329253420692774952, guid: e965f85d5e954cd799fe41e764a72d3a, type: 3}
+      count: 9
+      spawnInterval: 0.95
+      startDelay: 0.8
+      routeOverride: 1
+    - enemyPrefab: {fileID: 8764539525629265966, guid: 0d1e512e931a4199bb2e573ae4a1aae0, type: 3}
+      count: 3
+      spawnInterval: 1.55
+      startDelay: 1.5
+      routeOverride: 2
+    completionReward: 152
+  - displayName: "II / Hai \u0111\u1ee3t g\u1ed1i nhau"
+    groups:
+    - enemyPrefab: {fileID: 3329253420692774952, guid: e965f85d5e954cd799fe41e764a72d3a, type: 3}
+      count: 12
+      spawnInterval: 0.78
+      startDelay: 0
+      routeOverride: 2
+    - enemyPrefab: {fileID: 8764539525629265966, guid: 0d1e512e931a4199bb2e573ae4a1aae0, type: 3}
+      count: 8
+      spawnInterval: 1.05
+      startDelay: 0.65
+      routeOverride: 1
+    - enemyPrefab: {fileID: 3329253420692774952, guid: e965f85d5e954cd799fe41e764a72d3a, type: 3}
+      count: 10
+      spawnInterval: 0.67
+      startDelay: 0.9
+      routeOverride: 2
+    completionReward: 190
+  - displayName: "II / Gi\u1eef hai \u0111\u1ea7u c\u1ea7u"
+    groups:
+    - enemyPrefab: {fileID: 8764539525629265966, guid: 0d1e512e931a4199bb2e573ae4a1aae0, type: 3}
+      count: 10
+      spawnInterval: 0.92
+      startDelay: 0
+      routeOverride: 1
+    - enemyPrefab: {fileID: 3329253420692774952, guid: e965f85d5e954cd799fe41e764a72d3a, type: 3}
+      count: 16
+      spawnInterval: 0.65
+      startDelay: 1.2
+      routeOverride: 2
+    - enemyPrefab: {fileID: 8764539525629265966, guid: 0d1e512e931a4199bb2e573ae4a1aae0, type: 3}
+      count: 8
+      spawnInterval: 1.1
+      startDelay: 1
+      routeOverride: 2
+    completionReward: 245
+  - displayName: "III / Chu\u00f4ng g\u1ecdi h\u1ed3n"
+    groups:
+    - enemyPrefab: {fileID: 8764539525629265966, guid: 0d1e512e931a4199bb2e573ae4a1aae0, type: 3}
+      count: 8
+      spawnInterval: 1.1
+      startDelay: 0
+      routeOverride: 1
+    - enemyPrefab: {fileID: 6507463927544888712, guid: b5865bddaeb84e24afb24b934d6c53a4, type: 3}
+      count: 1
+      spawnInterval: 1
+      startDelay: 1.6
+      routeOverride: 1
+    - enemyPrefab: {fileID: 3329253420692774952, guid: e965f85d5e954cd799fe41e764a72d3a, type: 3}
+      count: 17
+      spawnInterval: 0.58
+      startDelay: 0.45
+      routeOverride: 2
+    - enemyPrefab: {fileID: 8764539525629265966, guid: 0d1e512e931a4199bb2e573ae4a1aae0, type: 3}
+      count: 9
+      spawnInterval: 0.96
+      startDelay: 1
+      routeOverride: 1
+    completionReward: 375

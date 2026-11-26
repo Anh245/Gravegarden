@@ -11,6 +11,7 @@ public sealed class GardenTutorialProgress
     }
     public void Harvested(int amount) { if(Current==Step.Harvest && amount>0)Current=Step.Ready; }
     public void Confirm() { if(Current==Step.Ready)Current=Step.Complete; }
+    public void Restore(Step step) => Current = step;
     public void Skip() { Current=Step.Complete; }
     public bool Allows(bool orchard,bool lily)
     {

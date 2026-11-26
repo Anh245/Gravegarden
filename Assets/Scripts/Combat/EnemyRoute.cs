@@ -27,6 +27,13 @@ public class EnemyRoute : MonoBehaviour
         return points[index].position;
     }
 
+    public Vector3[] CopyPoints()
+    {
+        var positions = new Vector3[PointCount];
+        for (int i = 0; i < positions.Length; i++) positions[i] = GetPoint(i);
+        return positions;
+    }
+
     private void OnDrawGizmos()
     {
         if (points == null)

@@ -24,6 +24,13 @@ public class EnemyRouteFollower : MonoBehaviour
             : 0f;
 
 
+    private float speedBoost = 1f;
+    private float boostUntil;
+    public void BoostSpeed(float multiplier, float duration)
+    {
+        speedBoost = multiplier;
+        boostUntil = Time.time + duration;
+    }
     private float slowStrength;
     private float slowUntil;
 
@@ -36,7 +43,7 @@ public class EnemyRouteFollower : MonoBehaviour
                 ? slowStrength
                 : 0f;
 
-            return moveSpeed * (1f - strength);
+            return moveSpeed * (1f - strength) * (Time.time < boostUntil ? speedBoost : 1f);
         }
     }
 

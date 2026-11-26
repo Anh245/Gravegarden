@@ -3,6 +3,7 @@ using System.Globalization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 [Serializable]
 public class BuildingShopSprites
@@ -23,7 +24,7 @@ public class BuildingShopSprites
     }
 }
 
-public class BuildingShopCard : MonoBehaviour
+public class BuildingShopCard : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
     [SerializeField] private Button button;
     [SerializeField] private Image background;
@@ -56,6 +57,27 @@ public class BuildingShopCard : MonoBehaviour
             :state==ShopCardState.Unaffordable?"Chưa đủ xu":selected?"Đang chọn":"Chọn công trình";
         button.interactable=canInteract && unlocked;
     }
+    private bool draggingToGarden;
+    private ScrollRect dragScroll;
+
+    public void OnBeginDrag(PointerEventData eventData)
+    {
+        Vector2 motion = eventData.position - eventData.pressPosition;
+        draggingToGarden = button.interactable && motion.y > Mathf.Abs(motion.x);
+        dragScroll = draggingToGarden ? null : GetComponentInParent<ScrollRect>();
+        dragScroll?.OnBeginDrag(eventData);
+    }
+
+    public void OnDrag(PointerEventData eventData) => dragScroll?.OnDrag(eventData);
+
+    public void OnEndDrag(PointerEventData eventData)
+    {
+        dragScroll?.OnEndDrag(eventData);
+        if (draggingToGarden) owner?.DropCard(index, eventData.position);
+        draggingToGarden = false;
+        dragScroll = null;
+    }
+
     private void Clicked(){if(owner!=null)owner.SelectCard(index);}
     private void OnDestroy(){if(button!=null)button.onClick.RemoveListener(Clicked);}
 }

@@ -74,6 +74,14 @@ public class BuildingShopController : MonoBehaviour
         if(!CanShow || !buildManager.TrySelectShopOption(index))return;
         GameAudio.Play(GameSound.Accept);Refresh();
     }
+    public void DropCard(int index, Vector2 screenPoint)
+    {
+        var camera = Camera.main;
+        var gardenCamera = camera != null ? camera.GetComponent<GardenCameraController>() : null;
+        if (CanShow && gardenCamera != null && !gardenCamera.IsPointerOverCanvasUI(screenPoint))
+            buildManager.PlaceFromShop(index, screenPoint);
+    }
+
     private void CloseShop(){buildMode.ExitBuildMode();shopPanel.SetActive(false);}
     private void CloseUpgradePanels()
     {

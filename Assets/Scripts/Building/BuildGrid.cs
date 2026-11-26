@@ -52,8 +52,45 @@ public class BuildGrid : MonoBehaviour
     public bool HasValidTransform => Quaternion.Angle(transform.rotation, Quaternion.identity) < 0.01f
         && (transform.lossyScale - Vector3.one).sqrMagnitude < 0.0001f;
 
+    [SerializeField] private CampaignChapter chapter;
+
+    internal void CreateChapterCells(Bounds bounds, Vector3[] first, Vector3[] second, bool mist)
+    {
+        columns = Mathf.FloorToInt(bounds.size.x / cellSize);
+        rows = Mathf.FloorToInt(bounds.size.y / cellSize);
+        for (int y = 2; y < rows - 2; y++)
+        for (int x = 2; x < columns - 2; x++)
+        {
+            var coordinate = new Vector2Int(x, y);
+            Vector3 point = GetCellCenter(coordinate);
+            float nx = (point.x - bounds.min.x) / bounds.size.x;
+            float ny = (bounds.max.y - point.y) / bounds.size.y;
+            float stream = Mathf.Lerp(.33f, .075f, Mathf.Clamp01(ny / .75f));
+            if ((mist && Mathf.Abs(nx - stream) < .035f)
+                || Vector2.Distance(point, first[^1]) < 4f
+                || NearRoad(point, first, mist ? 1.75f : 1.55f)
+                || NearRoad(point, second, mist ? 1.75f : 1.55f)) continue;
+            var slot = Instantiate(slotPrefab, transform);
+            slot.name = $"Cell_{x:00}_{y:00}";
+            slot.ConfigureAuthoring(this, coordinate, buildManager, cellSize);
+        }
+    }
+
+    private static bool NearRoad(Vector2 point, Vector3[] route, float width)
+    {
+        for (int i = 1; i < route.Length; i++)
+        {
+            Vector2 start = route[i - 1];
+            Vector2 segment = (Vector2)route[i] - start;
+            float along = Mathf.Clamp01(Vector2.Dot(point - start, segment) / segment.sqrMagnitude);
+            if ((point - start - along * segment).sqrMagnitude < width * width) return true;
+        }
+        return false;
+    }
+
     private void Awake()
     {
+        if (chapter != null) chapter.PrepareMap(this);
         if (!HasValidTransform || cellSize <= 0f || float.IsNaN(cellSize) || float.IsInfinity(cellSize)
             || columns < 1 || rows < 1)
         {

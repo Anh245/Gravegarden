@@ -2,6 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
+[DefaultExecutionOrder(20)]
 [RequireComponent(typeof(BoxCollider2D))]
 public class ProducerBuilding : MonoBehaviour, IPointerClickHandler
 {
@@ -16,10 +17,11 @@ public class ProducerBuilding : MonoBehaviour, IPointerClickHandler
     [SerializeField] private TownHallHealth defendedHall;
     [SerializeField] private WaveDirector waveDirector;
 
+    [SerializeField] private Sprite harvestCoin;
+    private ProducerHarvestBadge harvestBadge;
     private double storedAmount;
     private double productionPerSecond;
     private int capacity;
-    private string displayName;
     private bool initialized;
     private bool hasRestoredProgress;
     public bool CheckpointReady => initialized && isActiveAndEnabled;
@@ -151,7 +153,7 @@ public class ProducerBuilding : MonoBehaviour, IPointerClickHandler
 
         productionPerSecond = definition.GetProductionAtLevel(Level);
         capacity = definition.GetCapacityAtLevel(Level);
-        displayName = definition.DisplayName;
+        CreateHarvestBadge();
 
         if (!hasRestoredProgress) storedAmount = 0;
         initialized = true;
@@ -175,8 +177,9 @@ public class ProducerBuilding : MonoBehaviour, IPointerClickHandler
             if (!wasFull && storedAmount >= capacity) GameAudio.Play(GameSound.Production);
         }
 
-        RefreshDisplay();
     }
+
+    private void LateUpdate() => RefreshDisplay();
 
     public void OnPointerClick(PointerEventData eventData)
     {
@@ -215,28 +218,30 @@ public class ProducerBuilding : MonoBehaviour, IPointerClickHandler
 
     private void RefreshDisplay()
     {
-        string hint;
-
-        if (!CanOperate)
-        {
-            hint = "Đã dừng sản xuất";
-        }
-        else if (storedAmount >= capacity)
-        {
-            hint = "Kho đầy — bấm để thu";
-        }
-        else if (CollectableAmount > 0)
-        {
-            hint = "Bấm để thu hoạch";
-        }
-        else
-        {
-            hint = "Đang sản xuất...";
-        }
-
-        storageText.text =
-            $"{displayName}\n" +
-            $"{CollectableAmount}/{capacity}\n" +
-            hint;
+        if (!initialized) return;
+        bool canCollect = CanOperate && CollectableAmount > 0 && !BuildingMoveController.BlocksWorldClick(gameObject);
+        harvestBadge?.Refresh(CollectableAmount, capacity, canCollect, Time.timeScale > 0f);
     }
+
+    private void CreateHarvestBadge()
+    {
+        storageText.enabled = false;
+        Camera camera = Camera.main;
+        var art = GetComponentInChildren<SpriteRenderer>();
+        if (camera == null || art == null) return;
+
+        foreach (Canvas canvas in FindObjectsByType<Canvas>())
+        {
+            if (canvas.gameObject.scene != gameObject.scene || !canvas.isRootCanvas
+                || canvas.renderMode == RenderMode.WorldSpace) continue;
+            harvestBadge = new ProducerHarvestBadge(canvas, camera, art, storageText.font, harvestCoin, () =>
+            {
+                if (!BuildingMoveController.BlocksWorldClick(gameObject)) Collect();
+            });
+            return;
+        }
+    }
+
+    private void OnDisable() => harvestBadge?.Hide();
+    private void OnDestroy() => harvestBadge?.Destroy();
 }

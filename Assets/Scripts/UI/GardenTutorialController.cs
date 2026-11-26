@@ -24,6 +24,12 @@ public class GardenTutorialController : MonoBehaviour
     private bool initialized;
     private bool subscribed;
     public bool BlocksWaveStart => initialized && isActiveAndEnabled && progress.BlocksWave;
+    public void RestoreStep(GardenTutorialProgress.Step step)
+    {
+        progress.Restore(step);
+        if (initialized) Refresh();
+    }
+
     public bool Allows(BuildingOption option) => !BlocksWaveStart || (option!=null && progress.Allows(option.SaveId==orchardId,option.SaveId==lilyId));
 
     private void Start()
@@ -39,8 +45,9 @@ public class GardenTutorialController : MonoBehaviour
             || actionButton==null || actionText==null || skipButton==null || !buildManager.CheckpointReady || !save.CheckpointReady)
         {Debug.LogError("GardenTutorialController: thiếu tham chiếu hoặc hệ thống trận chưa sẵn sàng.",this);if(panel!=null)panel.SetActive(false);enabled=false;return;}
         initialized=true;
-        if(save.DidRestoreCheckpoint || waves.CompletedWaveCount>0 || waves.HasExpansionUnlocked)
-        {progress.Skip();panel.SetActive(false);return;}
+        if (GetComponent<CampaignChapter>() != null || gameObject.scene.name != "Garden") progress.Skip();
+        else if (waves.CompletedWaveCount > 0 || waves.HasExpansionUnlocked) progress.Skip();
+        else if (save.DidRestoreCheckpoint) progress.Restore(save.RestoredTutorialStep);
         buildManager.BuildingPlaced+=OnPlaced;
         waves.ProducerHarvested+=OnHarvested;
         actionButton.onClick.AddListener(Action);
@@ -50,7 +57,7 @@ public class GardenTutorialController : MonoBehaviour
     private void Update()
     {
         if(!initialized)return;
-        if(save.DidRestoreCheckpoint || waves.CompletedWaveCount>0 || waves.HasExpansionUnlocked || waves.HasDefeatedHall || SceneNavigator.IsTransitioning)
+        if(waves.CompletedWaveCount>0 || waves.HasExpansionUnlocked || waves.HasDefeatedHall || SceneNavigator.IsTransitioning)
         {progress.Skip();panel.SetActive(false);return;}
         bool visible=progress.BlocksWave && Time.timeScale>0 && !save.IsOfflineDialogOpen;
         if(panel.activeSelf!=visible)panel.SetActive(visible);
@@ -64,6 +71,7 @@ public class GardenTutorialController : MonoBehaviour
         if(progress.Current==GardenTutorialProgress.Step.Orchard)Select(orchardOption);
         else if(progress.Current==GardenTutorialProgress.Step.Lily)Select(lilyOption);
         Refresh();
+        save.MarkCheckpointDirty();
     }
     private void Select(BuildingOption option)
     {
@@ -84,7 +92,7 @@ public class GardenTutorialController : MonoBehaviour
         if(placement==null || placement.Grid!=buildManager.CheckpointGrid || placement.BuildingId!=orchardOption.SaveId)return;
         progress.Harvested(amount);Refresh();
     }
-    private void Skip(){if(Time.timeScale<=0)return;progress.Skip();Refresh();}
+    private void Skip(){if(Time.timeScale<=0)return;progress.Skip();Refresh();save.MarkCheckpointDirty();}
     private void Refresh()
     {
         panel.SetActive(progress.BlocksWave);

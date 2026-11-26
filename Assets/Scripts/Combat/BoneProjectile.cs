@@ -342,6 +342,7 @@ public class BoneProjectile : MonoBehaviour
             if (offset.sqrMagnitude <= radiusSquared)
             {
                 enemy.TakeDamage(hitDamage);
+                ApplySlowTo(enemy);
                 // Chỉ gắn cháy nếu quái sống sót sau sát thương va chạm.
                 if (appliesBurn && enemy.IsAlive)
                     enemy.ApplyBurn(burnDamagePerSecond, burnDuration);

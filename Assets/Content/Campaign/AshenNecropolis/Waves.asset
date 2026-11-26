@@ -1,0 +1,95 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ab7afb79633c4842ad6ac017032abd8, type: 3}
+  m_Name: Waves
+  m_EditorClassIdentifier: Assembly-CSharp::MixedWaveSetDefinition
+  waves:
+  - displayName: "Act I / 1"
+    groups:
+    - enemyPrefab: {fileID: 3329253420692774952, guid: e55b76395a8c457eba1bbccc5515fe82, type: 3}
+      count: 10
+      spawnInterval: 1.45
+      startDelay: 0
+      routeOverride: 1
+    - enemyPrefab: {fileID: 3329253420692774952, guid: e55b76395a8c457eba1bbccc5515fe82, type: 3}
+      count: 4
+      spawnInterval: 1.4
+      startDelay: 2
+      routeOverride: 2
+    completionReward: 115
+  - displayName: "Act I / 2"
+    groups:
+    - enemyPrefab: {fileID: 270127669403817178, guid: 6824b2feb41945d7aa99c22d4153a038, type: 3}
+      count: 6
+      spawnInterval: 1.65
+      startDelay: 0
+      routeOverride: 2
+    - enemyPrefab: {fileID: 3329253420692774952, guid: e55b76395a8c457eba1bbccc5515fe82, type: 3}
+      count: 11
+      spawnInterval: 1
+      startDelay: 1.5
+      routeOverride: 1
+    completionReward: 145
+  - displayName: "Act II / 3"
+    groups:
+    - enemyPrefab: {fileID: 3329253420692774952, guid: e55b76395a8c457eba1bbccc5515fe82, type: 3}
+      count: 19
+      spawnInterval: 0.72
+      startDelay: 0
+      routeOverride: 2
+    - enemyPrefab: {fileID: 270127669403817178, guid: 6824b2feb41945d7aa99c22d4153a038, type: 3}
+      count: 8
+      spawnInterval: 1.4
+      startDelay: 3
+      routeOverride: 1
+    completionReward: 180
+  - displayName: "Act II / 4"
+    groups:
+    - enemyPrefab: {fileID: 270127669403817178, guid: 6824b2feb41945d7aa99c22d4153a038, type: 3}
+      count: 11
+      spawnInterval: 1.25
+      startDelay: 0
+      routeOverride: 1
+    - enemyPrefab: {fileID: 3329253420692774952, guid: e55b76395a8c457eba1bbccc5515fe82, type: 3}
+      count: 18
+      spawnInterval: 0.7
+      startDelay: 0.75
+      routeOverride: 2
+    - enemyPrefab: {fileID: 270127669403817178, guid: 6824b2feb41945d7aa99c22d4153a038, type: 3}
+      count: 6
+      spawnInterval: 1.1
+      startDelay: 2
+      routeOverride: 2
+    completionReward: 220
+  - displayName: "Act III / 5"
+    groups:
+    - enemyPrefab: {fileID: 3329253420692774952, guid: e55b76395a8c457eba1bbccc5515fe82, type: 3}
+      count: 9
+      spawnInterval: 0.63
+      startDelay: 0
+      routeOverride: 1
+    - enemyPrefab: {fileID: 6507463927544888712, guid: 5bdc1d2115a64cd391ee86fc9f6f8974, type: 3}
+      count: 1
+      spawnInterval: 1
+      startDelay: 2
+      routeOverride: 2
+    - enemyPrefab: {fileID: 270127669403817178, guid: 6824b2feb41945d7aa99c22d4153a038, type: 3}
+      count: 7
+      spawnInterval: 1
+      startDelay: 1.5
+      routeOverride: 2
+    - enemyPrefab: {fileID: 3329253420692774952, guid: e55b76395a8c457eba1bbccc5515fe82, type: 3}
+      count: 15
+      spawnInterval: 0.62
+      startDelay: 0.7
+      routeOverride: 1
+    completionReward: 350

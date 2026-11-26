@@ -13,6 +13,16 @@ public class WaveDirector : MonoBehaviour
     private MixedWaveSetDefinition.SpawnInstruction[] currentPlan;
     private int currentReward;
     private float currentHealthMultiplier = 1f;
+    public bool ChapterVictoryPending { get; private set; }
+    public void ContinueEndless()
+    {
+        if (!ChapterVictoryPending) return;
+        ChapterVictoryPending = false;
+        preparation.Reset(PreparationClock.Duration(CompletedWaveCount, true));
+        preparationSaveController?.TryAutoSave();
+        RefreshUI();
+    }
+
     private bool EndlessAvailable => endlessWaves != null && HasExpansionUnlocked;
     [Header("Đếm ngược chuẩn bị")]
     [SerializeField] private TMP_Text preparationText;
@@ -22,11 +32,15 @@ public class WaveDirector : MonoBehaviour
     private bool PreparationBlocked => preparationSaveController != null && preparationSaveController.IsPreparationClockBlocked;
     private bool CanStartPreparedWave => initialized && isActiveAndEnabled
         && (state==WaveState.Ready || (state==WaveState.ExpansionReady && EndlessAvailable))
-        && Time.timeScale>0 && !HasDefeatedHall && !TutorialBlocksWave
+        && !ChapterVictoryPending && Time.timeScale>0 && !HasDefeatedHall && !TutorialBlocksWave
         && !PreparationBlocked && !SceneNavigator.IsTransitioning;
     [Header("Hướng dẫn tương tác - tùy chọn")]
     [SerializeField] private GardenTutorialController tutorial;
     public bool TutorialAllowsBuilding(BuildingOption option) => tutorial==null || tutorial.Allows(option);
+    public GardenTutorialProgress.Step CurrentTutorialStep => tutorial != null
+        ? tutorial.CurrentStep : GardenTutorialProgress.Step.Complete;
+    public void RestoreTutorialStep(GardenTutorialProgress.Step step) => tutorial?.RestoreStep(step);
+    public void MarkCheckpointDirty() => preparationSaveController?.MarkCheckpointDirty();
     private bool TutorialBlocksWave => tutorial!=null && tutorial.BlocksWaveStart;
     public event System.Action<ProducerBuilding,int> ProducerHarvested;
     public void NotifyProducerHarvested(ProducerBuilding producer,int amount)
@@ -85,7 +99,7 @@ public class WaveDirector : MonoBehaviour
     public bool CanSaveCheckpoint => initialized && isActiveAndEnabled && IsBetweenWaves && !HasDefeatedHall
         && (expansion == null || expansion.CheckpointStateConsistent);
 
-    public void RestoreCheckpointProgress(int completed, bool preparationRecorded = false, double preparationSeconds = 0)
+    public void RestoreCheckpointProgress(int completed, bool preparationRecorded = false, double preparationSeconds = 0, bool chapterVictoryPending = false)
     {
         bool valid = completed >= 0 && (HasExpansionUnlocked
             ? (endlessWaves != null ? completed >= 5 && completed < GodotEndlessPolicy.MaxSupportedWave : completed == 5)
@@ -100,6 +114,7 @@ public class WaveDirector : MonoBehaviour
             }
         spawnedEnemies.Clear();
         CompletedWaveCount = completed;
+        ChapterVictoryPending = chapterVictoryPending && completed == 5 && EndlessAvailable;
         waveIndex = completed - 1;
         currentPlan = waveIndex >= 0 && waveIndex < plans.Length ? plans[waveIndex] : null;
         currentReward = waveIndex >= 0 ? mixedWaveSet.CompletionRewardAt(waveIndex) : 0;
@@ -121,9 +136,12 @@ public class WaveDirector : MonoBehaviour
         {
             text.Append("|wave|");
             foreach (var spawn in wave)
+            {
                 text.Append(spawn.Prefab.name).Append(':')
                     .Append(spawn.Prefab.GetComponent<EnemyHealth>().Definition.name).Append(':')
                     .Append(spawn.DelayBeforeSpawn.ToString("R", culture)).Append(';');
+                if (spawn.RouteOverride > 0) text.Append("route:").Append(spawn.RouteOverride).Append(';');
+            }
             int reward=mixedWaveSet.CompletionRewardAt(rewardIndex++);
             if(reward>0)text.Append("|reward|").Append(reward);
         }
@@ -171,6 +189,7 @@ public class WaveDirector : MonoBehaviour
     public bool CanBuildNow => initialized
         && isActiveAndEnabled
         && !HasDefeatedHall
+        && !ChapterVictoryPending
         && (state == WaveState.Ready || state == WaveState.Running || state == WaveState.ExpansionReady);
 
     private void Start()
@@ -208,6 +227,7 @@ public class WaveDirector : MonoBehaviour
         startWaveButton.onClick.AddListener(StartNextWave);
         initialized = true;
         preparation.Reset(PreparationClock.Duration(0,false));
+        StyleWaveHud();
         RefreshUI();
     }
 
@@ -231,6 +251,7 @@ public class WaveDirector : MonoBehaviour
         if (!TryCaptureRoutes(out runningRoutes, out string routeError))
         { Fail(routeError); return; }
 
+        preparationSaveController?.SaveBeforeWave();
         int earlyReward = preparation.EarlyReward;
         if(earlyReward>0 && !wallet.TryAddRewardExact(earlyReward))
         { Fail("Ví không thể nhận đủ thưởng bắt đầu sớm."); return; }
@@ -293,7 +314,13 @@ public class WaveDirector : MonoBehaviour
             return;
 
         // Tối đa một quái mỗi frame để tránh dồn sinh khi máy giật.
-        GameObject prefab = currentPlan[nextSpawnIndex].Prefab;
+        var instruction = currentPlan[nextSpawnIndex];
+        if (instruction.RouteOverride < 0 || instruction.RouteOverride > runningRoutes.Length)
+        {
+            Fail("Nhóm địch được gán tuyến không tồn tại.");
+            return;
+        }
+        GameObject prefab = instruction.Prefab;
         if (prefab == null || enemiesParent == null
             || !enemiesParent.gameObject.activeInHierarchy)
         {
@@ -316,7 +343,8 @@ public class WaveDirector : MonoBehaviour
 
         // Follower dùng route để đặt quái ở đầu tuyến trong Start().
         // Configure phải chạy trước Start() của các component trên quái.
-        DistrictDefenseRoutes.Binding binding = runningRoutes[nextSpawnIndex % runningRoutes.Length];
+        int routeIndex = instruction.RouteOverride > 0 ? instruction.RouteOverride - 1 : nextSpawnIndex % runningRoutes.Length;
+        DistrictDefenseRoutes.Binding binding = runningRoutes[routeIndex];
         movement.Configure(binding.route);
         siege.Configure(binding.hall);
         health.Configure(wallet, binding.hall);
@@ -326,6 +354,7 @@ public class WaveDirector : MonoBehaviour
             Fail("Không áp dụng được hệ số máu cho địch vừa sinh."); return;
         }
 
+        instance.GetComponent<CampaignBoss>()?.SetRoute(binding.route);
         spawnedEnemies.Add(health);
         nextSpawnIndex++;
 
@@ -360,8 +389,57 @@ public class WaveDirector : MonoBehaviour
         state = CompletedWaveCount >= plans.Length
             ? (HasExpansionUnlocked ? (EndlessAvailable ? WaveState.Ready : WaveState.ExpansionReady) : WaveState.Finished)
             : WaveState.Ready;
+        if (CompletedWaveCount == 5 && EndlessAvailable) ChapterVictoryPending = true;
         if (IsBetweenWaves) preparation.Reset(PreparationClock.Duration(CompletedWaveCount,HasExpansionUnlocked));
-        if (state == WaveState.Ready) GameAudio.Play(GameSound.WaveClear);
+        if (state == WaveState.Ready) GameAudio.Play(ChapterVictoryPending ? GameSound.Victory : GameSound.WaveClear);
+        preparationSaveController?.TryAutoSave();
+    }
+
+    [SerializeField] private CampaignChapter chapter;
+    private GameObject districtNavigation;
+
+    private void RefreshDistrictNavigation()
+    {
+        bool show = HasExpansionUnlocked && !ChapterVictoryPending && !HasDefeatedHall
+            && Time.timeScale > 0 && !PreparationBlocked;
+        if (show && districtNavigation == null)
+        {
+            Canvas canvas = startWaveButton.GetComponentInParent<Canvas>();
+            if (canvas == null) return;
+            districtNavigation = new GameObject("DistrictNavigation", typeof(RectTransform));
+            var row = (RectTransform)districtNavigation.transform;
+            row.SetParent(canvas.transform, false);
+            row.anchorMin = row.anchorMax = new Vector2(0.5f, 0f);
+            row.anchoredPosition = new Vector2(0, 171);
+            row.sizeDelta = new Vector2(620, 58);
+            AddDistrictButton(row, expansion.PrimaryHall, "Heart Crypt", -206);
+            AddDistrictButton(row, expansion.VioletHall, "Violet Garden", 0);
+            AddDistrictButton(row, expansion.GoldenHall, "Golden Marsh", 206);
+        }
+        if (districtNavigation != null) districtNavigation.SetActive(show);
+    }
+
+    private void AddDistrictButton(RectTransform row, TownHallHealth hall, string label, float x)
+    {
+        Button button = Instantiate(startWaveButton, row);
+        button.name = label;
+        var rect = (RectTransform)button.transform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = new Vector2(x, 0);
+        rect.sizeDelta = new Vector2(196, 54);
+        TMP_Text text = button.GetComponentInChildren<TMP_Text>(true);
+        if (text != null) text.text = label;
+        button.onClick = new Button.ButtonClickedEvent();
+        button.interactable = true;
+        button.onClick.AddListener(() =>
+        {
+            var camera = Camera.main;
+            if (camera == null || hall == null) return;
+            FindAnyObjectByType<BuildModeController>()?.ExitBuildMode();
+            FindAnyObjectByType<BuildManager>()?.CloseForCheckpoint();
+            camera.GetComponent<GardenCameraController>()?.FocusOn(hall.transform);
+        });
     }
 
     private int CountLivingEnemies()
@@ -375,21 +453,40 @@ public class WaveDirector : MonoBehaviour
         return count;
     }
 
+    private void StyleWaveHud()
+    {
+        if (waveText == null || remainingEnemiesText == null) return;
+        var card = GardenStatusLayout.Card(waveText.transform.parent, "Wave HUD",
+            new Vector2(0.5f, 1), new Vector2(0, -57), new Vector2(chapter != null ? 460 : 360, 86));
+        card.SetAsFirstSibling();
+        GardenStatusLayout.Label(waveText, card, Vector2.one * 0.5f, new Vector2(0, 15),
+            new Vector2(326, 36), 29, GardenStatusLayout.Gold);
+        GardenStatusLayout.Label(remainingEnemiesText, card, Vector2.one * 0.5f, new Vector2(0, -17),
+            new Vector2(chapter != null ? 432 : 326, 28), 21, GardenStatusLayout.Muted);
+    }
+
     private void RefreshUI()
     {
+        RefreshDistrictNavigation();
         int totalWaves = plans != null ? plans.Length : 0;
         int living = CountLivingEnemies();
         int pending = currentPlan != null ? currentPlan.Length - nextSpawnIndex : 0;
 
+        int shownWave = IsBetweenWaves && !ChapterVictoryPending ? AvailableWaveNumber : waveIndex + 1;
         if (waveText != null)
-            waveText.text = EndlessAvailable
-                ? (state == WaveState.Ready ? $"Đợt tiếp: {AvailableWaveNumber} • Vô tận" : $"Đợt: {waveIndex + 1} • Vô tận")
-                : $"Đợt: {waveIndex + 1}/{totalWaves}";
+            waveText.text = EndlessAvailable && !ChapterVictoryPending
+                ? $"Đợt {shownWave}  •  Vô tận"
+                : $"Đợt {shownWave} / {totalWaves}";
 
         if (remainingEnemiesText != null)
-            remainingEnemiesText.text =
-                $"Còn lại: {living + pending}\n" +
-                $"(trên sân: {living}, chưa xuất hiện: {pending})";
+            remainingEnemiesText.text = state == WaveState.Running
+                ? $"{living + pending} địch còn lại"
+                : ChapterVictoryPending || state == WaveState.Finished ? "Hoàn thành"
+                : state == WaveState.Defeat ? "Thất bại"
+                : IsBetweenWaves ? "Chuẩn bị" : "";
+
+        if (chapter != null && remainingEnemiesText != null && IsBetweenWaves)
+            remainingEnemiesText.text = chapter.ActLabel(shownWave);
 
         if (startWaveButton != null)
             startWaveButton.interactable = CanStartPreparedWave;

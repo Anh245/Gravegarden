@@ -13,6 +13,9 @@ public class DistrictExpansionController : MonoBehaviour
     [SerializeField] private GameObject regionsRoot;
     [SerializeField] private GameObject violetHealthBar;
     [SerializeField] private GameObject goldenHealthBar;
+    public TownHallHealth PrimaryHall => primaryHall;
+    public TownHallHealth VioletHall => violetHall;
+    public TownHallHealth GoldenHall => goldenHall;
     public bool IsExpanded { get; private set; }
     public bool CheckpointStateConsistent => regionsRoot != null && grid != null && primaryHall != null
         && violetHall != null && goldenHall != null && primaryHall.isActiveAndEnabled

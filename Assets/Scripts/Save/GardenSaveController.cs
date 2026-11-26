@@ -26,6 +26,14 @@ public class GardenSaveController : MonoBehaviour
 
     [SerializeField] private string mainMenuSceneName = "MainMenu";
     public bool DidRestoreCheckpoint { get; private set; }
+    public GardenTutorialProgress.Step RestoredTutorialStep { get; private set; } = GardenTutorialProgress.Step.Complete;
+    private int savedBalance;
+    private bool checkpointDirty;
+    private RectTransform statusToast;
+    private float hideStatusAt;
+    private TMP_Text offlineHeading;
+    private TMP_Text offlineTotal;
+    private TMP_Text offlineDuration;
     public bool CheckpointReady => initialized && isActiveAndEnabled;
     public bool IsOfflineDialogOpen => offlinePanel != null && offlinePanel.activeInHierarchy;
     public string LastMessage { get; private set; } = "";
@@ -35,7 +43,8 @@ public class GardenSaveController : MonoBehaviour
     private int checkpointFrame = -10;
     public bool IsPreparationClockBlocked => busy || IsOfflineDialogOpen || Time.frameCount<=checkpointFrame+1;
     private bool hasFile;
-    public string SavePath => Path.Combine(Application.persistentDataPath, GardenCheckpointFormat.FileName);
+    private bool autoSaveEnabled;
+    public string SavePath => Path.Combine(Application.persistentDataPath, GardenCheckpointFormat.FileNameFor(scenarioId));
     private bool CanUse => initialized && !busy && isActiveAndEnabled && !SceneNavigator.IsTransitioning
         && buildManager.CheckpointReady && !buildManager.IsMovingBuilding && waveDirector.CanSaveCheckpoint
         && !defendedHall.IsDestroyed && Time.timeScale > 0f
@@ -65,14 +74,24 @@ public class GardenSaveController : MonoBehaviour
             enabled = false;
             return;
         }
-        if (offlineCloseButton != null) offlineCloseButton.onClick.AddListener(CloseOfflinePanel);
+        if (offlineCloseButton != null)
+        {
+            offlineCloseButton.onClick.AddListener(CloseOfflinePanel);
+            AddOfflineCollectButton();
+        }
         saveButton.onClick.AddListener(SaveCheckpoint);
         loadButton.onClick.AddListener(LoadCheckpoint);
-        hasFile = File.Exists(SavePath);
+        hasFile = File.Exists(SavePath) || File.Exists(SavePath + ".bak");
         initialized = true;
-        Show("Lưu phiên bản2: hỗ trợ ba nhà chính; chỉ lưu/tải giữa hai đợt.");
+        buildManager.BuildingPlaced += OnBuildingPlaced;
+        StyleStatusToast();
         UpdateButtons();
         GardenEntryMode entry = SceneNavigator.ConsumeEntry();
+        if (entry == GardenEntryMode.NewGame)
+        {
+            autoSaveEnabled = true;
+            TryAutoSave();
+        }
         if (entry == GardenEntryMode.ContinueCheckpoint && !TryLoadCheckpoint())
         {
             string reason = "Không thể tiếp tục: " + LastMessage;
@@ -81,7 +100,20 @@ public class GardenSaveController : MonoBehaviour
         }
     }
 
-    private void Update() => UpdateButtons();
+    private void Update()
+    {
+        UpdateButtons();
+        if (statusToast != null && Time.unscaledTime >= hideStatusAt)
+            statusToast.gameObject.SetActive(false);
+    }
+
+    private void LateUpdate()
+    {
+        if (!autoSaveEnabled || !waveDirector.CanSaveCheckpoint) return;
+        if (wallet.Banlance != savedBalance || checkpointDirty) TryAutoSave();
+    }
+
+    public void MarkCheckpointDirty() => checkpointDirty = true;
     private void UpdateButtons()
     {
         if (saveButton != null) saveButton.interactable = CanUse;
@@ -97,11 +129,30 @@ public class GardenSaveController : MonoBehaviour
 
     public void SaveCheckpoint() => TrySaveCheckpoint();
 
-    public bool TrySaveCheckpoint()
+    public bool TrySaveCheckpoint() => WriteCheckpoint(false);
+
+    public void TryAutoSave() => AutoSave(false);
+    public void SaveBeforeWave() => AutoSave(true);
+
+    private void AutoSave(bool beforeWave)
     {
-        if (!CanUse || !NoLivingEnemies()) { Show("Chỉ lưu được giữa hai đợt, khi không còn quái sống."); return false; }
+        if (autoSaveEnabled && initialized && !busy && !SceneNavigator.IsTransitioning
+            && buildManager.CheckpointReady && !buildManager.IsMovingBuilding && waveDirector.CanSaveCheckpoint)
+            WriteCheckpoint(true, beforeWave);
+    }
+
+    private void OnApplicationPause(bool paused)
+    {
+        if (paused) TryAutoSave();
+    }
+
+    private void OnApplicationQuit() => TryAutoSave();
+
+    private bool WriteCheckpoint(bool automatic, bool beforeWave = false)
+    {
+        if ((!automatic && !CanUse) || !NoLivingEnemies()) { Show("Chỉ lưu được giữa hai đợt, khi không còn quái sống."); return false; }
         busy = true;
-        checkpointFrame = Time.frameCount;
+        if (!automatic) checkpointFrame = Time.frameCount;
         try
         {
             if (!BuildingCheckpointAdapter.TryCapture(buildManager, out BuildingSaveData[] buildings, out string error))
@@ -112,7 +163,9 @@ public class GardenSaveController : MonoBehaviour
                 savedUtcTicks = OfflineProduction.CheckpointTimestamp(DateTime.UtcNow.Ticks, lastProcessedUtcTicks), balance = wallet.Banlance,
                 hallHealth = defendedHall.CurrentHealth, hallMaxHealth = defendedHall.MaxHealth,
                 completedWaves = waveDirector.CompletedWaveCount, expanded = waveDirector.HasExpansionUnlocked,
-                preparationRecorded = true, preparationSeconds = waveDirector.CheckpointPreparationSeconds,
+                chapterVictoryPending = waveDirector.ChapterVictoryPending,
+                tutorialStepRecorded = true, tutorialStep = (int)waveDirector.CurrentTutorialStep,
+                preparationRecorded = true, preparationSeconds = beforeWave ? 20d : waveDirector.CheckpointPreparationSeconds,
                 halls = waveDirector.ExpansionController != null ? waveDirector.ExpansionController.CaptureCheckpointHalls()
                     : new[] { new HallSaveData { hallId=GardenCheckpointFormat.Heart, health=defendedHall.CurrentHealth, maxHealth=defendedHall.MaxHealth } },
                 buildings = buildings };
@@ -121,8 +174,10 @@ public class GardenSaveController : MonoBehaviour
             if (!CheckpointFileStore.TryWrite(SavePath, json, out error)) { Show(error); return false; }
             lastProcessedUtcTicks = data.savedUtcTicks;
             hasFile = true;
-            Show($"Đã lưu: {buildings.Length} công trình, hoàn thành {data.completedWaves} đợt.");
-            Debug.Log("Bản lưu: " + SavePath, this);
+            savedBalance = data.balance;
+            checkpointDirty = false;
+            if (!automatic) Show($"Đã lưu tiến độ • {buildings.Length} công trình", success: true);
+            if (!automatic) Debug.Log("Bản lưu: " + SavePath, this);
             return true;
         }
         catch (Exception exception) { Show("Lưu thất bại: " + exception.Message); return false; }
@@ -139,12 +194,16 @@ public class GardenSaveController : MonoBehaviour
         float previousTimeScale = Time.timeScale;
         try
         {
-            if (!CheckpointFileStore.TryRead(SavePath, out string json, out string error)) { Show(error); return false; }
-            GardenSaveData data;
-            try { data = JsonUtility.FromJson<GardenSaveData>(json); }
-            catch (Exception) { Show("File lưu không phải JSON hợp lệ. Giữ nguyên trận hiện tại."); return false; }
-            SaveValidationContext context = BuildingCheckpointAdapter.CreateContext(buildManager, waveDirector, defendedHall, scenarioId, data != null && data.expanded);
-            if (!CheckpointValidator.Validate(data, context, out error)) { Show(error); return false; }
+            SaveValidationContext context = null;
+            bool Validate(GardenSaveData candidate, out string validationError)
+            {
+                context = BuildingCheckpointAdapter.CreateContext(buildManager, waveDirector, defendedHall,
+                    scenarioId, candidate != null && candidate.expanded);
+                return CheckpointValidator.Validate(candidate, context, out validationError);
+            }
+            if (!CheckpointFileStore.TryReadCheckpoint(SavePath, Validate,
+                out GardenSaveData data, out bool recovered, out string error))
+            { Show(error); return false; }
             if (!OfflineProduction.TryCalculate(data, context, DateTime.UtcNow.Ticks,
                 out GardenSaveData credited, out OfflineProductionReport report, out error))
             { Show(error); return false; }
@@ -164,7 +223,7 @@ public class GardenSaveController : MonoBehaviour
             {
                 string creditedJson = JsonUtility.ToJson(data, true);
                 if (expansion != null && !expansion.TryApplyCheckpointState(data.expanded, data.halls, out persistError)) return false;
-                if (!CheckpointFileStore.TryWrite(SavePath, creditedJson, out persistError))
+                if (!CheckpointFileStore.TryWrite(SavePath, creditedJson, out persistError, preserveBackup: recovered))
                 {
                     if (expansion != null && !expansion.TryApplyCheckpointState(previousExpanded, previousHalls, out string rollbackError))
                         Debug.LogError("Không khôi phục được trạng thái khu sau lỗi ghi file: " + rollbackError, this);
@@ -177,14 +236,19 @@ public class GardenSaveController : MonoBehaviour
             { Show(string.IsNullOrEmpty(persistError) ? error : persistError); return false; }
             wallet.RestoreCheckpointBalance(data.balance);
             defendedHall.RestoreCheckpointHealth(data.hallHealth);
-            waveDirector.RestoreCheckpointProgress(data.completedWaves, data.preparationRecorded, data.preparationSeconds);
+            waveDirector.RestoreCheckpointProgress(data.completedWaves, data.preparationRecorded, data.preparationSeconds, data.chapterVictoryPending);
+            autoSaveEnabled = true;
+            RestoredTutorialStep = data.tutorialStepRecorded
+                ? (GardenTutorialProgress.Step)data.tutorialStep : GardenTutorialProgress.Step.Complete;
+            waveDirector.RestoreTutorialStep(RestoredTutorialStep);
+            savedBalance = data.balance;
+            checkpointDirty = false;
+            hasFile = true;
             DidRestoreCheckpoint = true;
             foreach (BoneProjectile projectile in UnityEngine.Object.FindObjectsByType<BoneProjectile>())
                 if (projectile.gameObject.scene == gameObject.scene)
                 { projectile.gameObject.SetActive(false); Destroy(projectile.gameObject); }
-            Show($"Đã tải: {data.buildings.Length} công trình. Sẵn sàng đợt {data.completedWaves + 1}.\n"
-                + $"Ngoại tuyến: {report.ElapsedSeconds:0.#} giây, +{report.TotalEarned:0.##} xu vào kho."
-                + (report.ClockWentBackwards ? " Đồng hồ đi lùi: không cộng thời gian âm." : ""));
+            Show($"Đã tải bản lưu • {data.buildings.Length} công trình", success: true);
             ShowOfflineReport(report);
             return true;
         }
@@ -192,22 +256,57 @@ public class GardenSaveController : MonoBehaviour
         finally { Time.timeScale = previousTimeScale; busy = false; UpdateButtons(); }
     }
 
+    private void AddOfflineCollectButton()
+    {
+        var overlay = (RectTransform)offlinePanel.transform;
+        overlay.anchoredPosition = Vector2.zero;
+        var closeRect = (RectTransform)offlineCloseButton.transform;
+        var panel = (RectTransform)closeRect.parent;
+        GardenStatusLayout.Place(panel, Vector2.one * 0.5f, Vector2.zero, new Vector2(850, 500));
+        offlineHeading = AddOfflineLabel(panel, "Offline Heading", 150, 60, 39, GardenStatusLayout.Gold);
+        offlineTotal = AddOfflineLabel(panel, "Offline Total", 78, 64, 42, GardenStatusLayout.Gold);
+        offlineDuration = AddOfflineLabel(panel, "Offline Duration", 20, 50, 23, GardenStatusLayout.Muted);
+        GardenStatusLayout.Label(offlineInfoText, panel, Vector2.one * 0.5f, new Vector2(0, -65),
+            new Vector2(650, 112), 25, Color.white);
+        GardenStatusLayout.Place(closeRect, Vector2.one * 0.5f, new Vector2(0, -166), new Vector2(248, 62));
+        Button collect = Instantiate(offlineCloseButton, closeRect.parent);
+        var collectRect = (RectTransform)collect.transform;
+        float offset = 136f;
+        collectRect.anchoredPosition = closeRect.anchoredPosition - Vector2.right * offset;
+        closeRect.anchoredPosition += Vector2.right * offset;
+        TMP_Text collectLabel = collect.GetComponentInChildren<TMP_Text>(true);
+        TMP_Text closeLabel = offlineCloseButton.GetComponentInChildren<TMP_Text>(true);
+        if (collectLabel != null) collectLabel.text = "Thu hoạch";
+        if (closeLabel != null) closeLabel.text = "Để sau";
+        collect.onClick = new Button.ButtonClickedEvent();
+        collect.onClick.AddListener(() =>
+        {
+            CloseOfflinePanel();
+            FindAnyObjectByType<CollectAllController>()?.CollectOffline();
+            TryAutoSave();
+        });
+    }
+
     private void ShowOfflineReport(OfflineProductionReport report)
     {
-        if (!report.ShouldShowPanel || offlinePanel == null || offlineInfoText == null || offlineCloseButton == null)
+        if (waveDirector.ChapterVictoryPending || !report.ShouldShowPanel || offlinePanel == null || offlineInfoText == null || offlineCloseButton == null)
             return;
         TimeSpan span = TimeSpan.FromSeconds(report.ElapsedSeconds);
         string duration = span.TotalHours >= 1d
             ? $"{(int)span.TotalHours} giờ {span.Minutes} phút"
             : $"{span.Minutes} phút {span.Seconds} giây";
+        offlineHeading.text = "Chào mừng trở lại";
+        offlineTotal.text = $"+{report.TotalEarned:0.##} xu vào kho";
+        offlineDuration.text = "Ngoại tuyến " + duration + (report.WasCapped ? "  •  Tối đa 8 giờ" : "");
         var text = new System.Text.StringBuilder();
-        text.AppendLine("Sản xuất ngoại tuyến");
-        text.AppendLine("Thời gian tính: " + duration + (report.WasCapped ? " (giới hạn 8 giờ)" : ""));
         foreach (OfflineEarning earning in report.Earnings)
-            if (earning.Amount > 0d) text.AppendLine($"{earning.DisplayName}: +{earning.Amount:0.##} xu");
-        text.AppendLine($"Tổng đưa vào kho: {report.TotalEarned:0.##} xu");
-        text.Append("Bấm công trình sản xuất để thu hoạch vào ví.");
+        {
+            if (earning.Amount <= 0d) continue;
+            if (text.Length > 0) text.AppendLine();
+            text.Append($"{earning.DisplayName}   +{earning.Amount:0.##}");
+        }
         offlineInfoText.text = text.ToString();
+        statusToast?.gameObject.SetActive(false);
         offlinePanel.SetActive(true);
         offlinePanel.transform.SetAsLastSibling();
     }
@@ -217,18 +316,47 @@ public class GardenSaveController : MonoBehaviour
         if (offlinePanel != null) offlinePanel.SetActive(false);
     }
 
-    private void Show(string message)
+    private TMP_Text AddOfflineLabel(RectTransform parent, string name, float y, float height, float size, Color color)
+    {
+        var label = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+        label.font = offlineInfoText.font;
+        GardenStatusLayout.Label(label, parent, Vector2.one * 0.5f, new Vector2(0, y),
+            new Vector2(700, height), size, color);
+        return label;
+    }
+
+    private void StyleStatusToast()
+    {
+        statusToast = GardenStatusLayout.Card(statusText.transform.parent, "Checkpoint Toast",
+            Vector2.zero, new Vector2(242, 105), new Vector2(452, 52));
+        GardenStatusLayout.Label(statusText, statusToast, Vector2.one * 0.5f, Vector2.zero,
+            new Vector2(424, 46), 20, Color.white);
+        statusText.overflowMode = TextOverflowModes.Ellipsis;
+        statusText.textWrappingMode = TextWrappingModes.NoWrap;
+        statusToast.gameObject.SetActive(false);
+    }
+
+    private void Show(string message, bool success = false)
     {
         LastMessage = message;
-        if (statusText != null) statusText.text = message;
+        if (statusToast != null)
+        {
+            statusText.text = message;
+            statusText.color = success ? GardenStatusLayout.Gold : new Color(1f, 0.74f, 0.67f);
+            hideStatusAt = Time.unscaledTime + (success ? 3f : 6f);
+            statusToast.gameObject.SetActive(true);
+        }
         Debug.Log("Lưu/Tải: " + message, this);
     }
 
     [ContextMenu("In đường dẫn lưu")]
     private void PrintSavePath() => Debug.Log(SavePath, this);
 
+    private void OnBuildingPlaced(BuildingPlacement placement) => MarkCheckpointDirty();
+
     private void OnDestroy()
     {
+        if (buildManager != null) buildManager.BuildingPlaced -= OnBuildingPlaced;
         if (offlineCloseButton != null) offlineCloseButton.onClick.RemoveListener(CloseOfflinePanel);
         if (saveButton != null) saveButton.onClick.RemoveListener(SaveCheckpoint);
         if (loadButton != null) loadButton.onClick.RemoveListener(LoadCheckpoint);

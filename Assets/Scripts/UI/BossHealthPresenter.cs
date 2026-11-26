@@ -27,6 +27,12 @@ public class BossHealthPresenter : MonoBehaviour
         bool visible=target!=null && target.IsAlive;panel.SetActive(visible);
         if(!visible)return;
         fill.fillAmount=target.MaxHealth>0?Mathf.Clamp01(target.CurrentHealth/target.MaxHealth):0;
+        var campaignBoss = target.GetComponent<CampaignBoss>();
+        if (campaignBoss != null)
+        {
+            label.text = $"{bossDefinition.DisplayName}  ·  {campaignBoss.Status}  |  {Mathf.CeilToInt(target.CurrentHealth)} / {Mathf.CeilToInt(target.MaxHealth)}";
+            return;
+        }
         label.text=bossDefinition.DisplayName+" • Còn "+alive+" boss  |  "+System.Math.Ceiling(target.CurrentHealth).ToString("N0",System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))+" / "+System.Math.Ceiling(target.MaxHealth).ToString("N0",System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
     }
 }

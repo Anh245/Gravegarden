@@ -80,6 +80,8 @@ public static class OfflineProduction
             savedUtcTicks = CheckpointTimestamp(nowUtcTicks, source.savedUtcTicks),
             balance = source.balance, hallHealth = source.hallHealth, hallMaxHealth = source.hallMaxHealth,
             completedWaves = source.completedWaves, expanded = source.expanded,
+            chapterVictoryPending = source.chapterVictoryPending,
+            tutorialStepRecorded = source.tutorialStepRecorded, tutorialStep = source.tutorialStep,
             preparationRecorded = source.preparationRecorded, preparationSeconds = source.preparationSeconds,
             halls = GardenCheckpointFormat.CloneHalls(source.halls), buildings = records };
         if (!CheckpointValidator.Validate(updated, context, out error)) { updated = null; return false; }

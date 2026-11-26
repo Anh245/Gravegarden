@@ -24,7 +24,7 @@ public class GardenPauseController : MonoBehaviour
     private bool initialized;
     private bool paused;
     private float resumeTimeScale = 1f;
-    private bool CanPause => initialized && !paused && !SceneNavigator.IsTransitioning
+    private bool CanPause => initialized && !waveDirector.ChapterVictoryPending && !paused && !SceneNavigator.IsTransitioning
         && !gameResult.HasEnded && waveDirector.CanBuildNow && Time.timeScale > 0f
         && !saveController.IsOfflineDialogOpen;
 

@@ -284,6 +284,11 @@ public class BuildManager : MonoBehaviour
         bool canAfford = wallet.Banlance >= cost;
         bool canBuildNow = waveDirector.CanBuildNow && Time.timeScale > 0f;
         bool fits = buildGrid.CanPlace(selectedSlot, option.FootprintCells, out string placementReason);
+        if (fits && !DistrictHasCapacity(option, selectedSlot))
+        {
+            fits = false;
+            placementReason = "Khu vực đã đạt giới hạn công trình loại này.";
+        }
         buildGrid.ShowPreview(selectedSlot, option.FootprintCells, fits);
         string status = !waveDirector.TutorialAllowsBuilding(option) ? "Hãy làm theo bước hướng dẫn hoặc chọn Bỏ qua."
             : !canBuildNow ? "Hiện không thể xây công trình."
@@ -297,6 +302,37 @@ public class BuildManager : MonoBehaviour
         buildButton.interactable = canBuildNow && unlocked && canAfford && fits;
     }
 
+    public void PlaceFromShop(int index, Vector2 screenPoint)
+    {
+        Camera camera = Camera.main;
+        if (camera == null || !CanUseShop || !TrySelectShopOption(index)) return;
+        Ray ray = camera.ScreenPointToRay(screenPoint);
+        Plane plane = new Plane(Vector3.forward, buildGrid.transform.position);
+        if (!plane.Raycast(ray, out float distance)) return;
+        Vector3 local = ray.GetPoint(distance) - buildGrid.transform.position;
+        BuildSlot slot = buildGrid.FindCell(new Vector2Int(Mathf.FloorToInt(local.x / buildGrid.CellSize),
+            Mathf.FloorToInt(local.y / buildGrid.CellSize)));
+        if (slot == null || slot.IsOccupied || !slot.IsUnlocked || !slot.IsBuildable) return;
+        SelectSlot(slot);
+        BuildSelectedSlot();
+    }
+
+    private bool DistrictHasCapacity(BuildingOption option, BuildSlot slot)
+    {
+        var camera = Camera.main;
+        var districts = camera != null ? camera.GetComponent<GardenCameraController>() : null;
+        if (districts == null) return true;
+        int district = districts.DistrictAt(buildGrid.GetPlacementCenter(slot.Cell, option.FootprintCells));
+        int limit = option.IsProducer ? 8 : 18;
+        foreach (var placed in buildingsParent.GetComponentsInChildren<BuildingPlacement>())
+        {
+            if (!placed.IsPlaced || placed.SaleClaimed || districts.DistrictAt(placed.transform.position) != district
+                || (placed.GetComponent<ProducerBuilding>() != null) != option.IsProducer) continue;
+            if (--limit == 0) return false;
+        }
+        return true;
+    }
+
     private void BuildSelectedSlot()
     {
         if(MoveInputBlocked) return;
@@ -304,7 +340,8 @@ public class BuildManager : MonoBehaviour
             || selectedSlot == null || selectedSlot.IsOccupied)
             return;
         BuildingOption option = buildingOptions[buildingDropdown.value];
-        if (!IsUnlocked(option) || !buildGrid.CanPlace(selectedSlot, option.FootprintCells, out _))
+        if (!IsUnlocked(option) || !buildGrid.CanPlace(selectedSlot, option.FootprintCells, out _)
+            || !DistrictHasCapacity(option, selectedSlot))
         {
             RefreshPanel();
             return;

@@ -327737,7 +327737,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 98f6f7e050558bc4a957f1cf02a877fd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerWallet
-  startingBanlance: 10000
+  startingBanlance: 600
 --- !u!1001 &579881210
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -385686,7 +385686,7 @@ MonoBehaviour:
   cell: {x: 0, y: 0}
   buildable: 1
   requiresExpansion: 0
-  availableColor: {r: 0.2, g: 0.8, b: 1, a: 0.25}
+  availableColor: {r: 0.67, g: 0.58, b: 0.76, a: 0.14}
   blockedColor: {r: 0.4, g: 0.4, b: 0.4, a: 0.15}
 --- !u!61 &679079090
 BoxCollider2D:

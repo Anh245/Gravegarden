@@ -18,6 +18,10 @@ public class BoneLilyTower : MonoBehaviour
     [SerializeField, Min(0.01f)]
     private float retrySearchInterval = 0.1f;
 
+    [SerializeField] private bool coneAttack;
+    [SerializeField] private CampaignSpriteAnimator campaignAnimation;
+    private float suppressedUntil;
+    public void SuppressFor(float seconds) => suppressedUntil = Mathf.Max(suppressedUntil, Time.time + seconds);
     private float damage;
     private float range;
     private float attackInterval;
@@ -111,7 +115,7 @@ public class BoneLilyTower : MonoBehaviour
             return;
         }
 
-        if (visualAnimator == null ||
+        if ((visualAnimator == null && campaignAnimation == null) ||
             muzzle == null ||
             projectilePrefab == null ||
             defendedHall == null)
@@ -134,6 +138,7 @@ public class BoneLilyTower : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (Time.time < suppressedUntil) return;
         if (!initialized)
             return;
 
@@ -247,11 +252,24 @@ public class BoneLilyTower : MonoBehaviour
 
     private void Fire(EnemyHealth target)
     {
-        visualAnimator.Play(
-            "Base Layer.Attack",
-            0,
-            0f
-        );
+        if (campaignAnimation != null) campaignAnimation.PlayAttack();
+        else visualAnimator.Play("Base Layer.Attack", 0, 0f);
+
+        if (coneAttack)
+        {
+            Vector2 forward = ((Vector2)(target.transform.position - transform.position)).normalized;
+            float effectiveRange = CurrentEffectiveRange;
+            foreach (var enemy in FindObjectsByType<EnemyHealth>())
+            {
+                if (!enemy.IsAlive || enemy.gameObject.scene != gameObject.scene) continue;
+                Vector2 offset = enemy.transform.position - transform.position;
+                if (offset.sqrMagnitude <= effectiveRange * effectiveRange
+                    && (enemy == target || Vector2.Dot(offset.normalized, forward) >= .72f))
+                    enemy.TakeDamage(damage);
+            }
+            GameAudio.Play(GameSound.Shot);
+            return;
+        }
 
         BoneProjectile projectile = Instantiate(
             projectilePrefab,

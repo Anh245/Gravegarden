@@ -43,6 +43,7 @@ public class EnemyHealth : MonoBehaviour
     private EnemyRouteFollower movement;
     private EnemySiegeAttack siege;
     private EnemyAnimatorDriver animationDriver;
+    private CampaignSpriteAnimator campaignAnimator;
 
     private bool deathStarted;
 
@@ -69,6 +70,7 @@ public class EnemyHealth : MonoBehaviour
         movement = GetComponent<EnemyRouteFollower>();
         siege = GetComponent<EnemySiegeAttack>();
 
+        campaignAnimator = GetComponentInChildren<CampaignSpriteAnimator>();
         animationDriver =
             GetComponentInChildren<EnemyAnimatorDriver>();
 
@@ -97,13 +99,11 @@ public class EnemyHealth : MonoBehaviour
 
     private void Start()
     {
-        if (visualAnimator == null ||
-        deathClip == null ||
+        if ((campaignAnimator == null && (visualAnimator == null || deathClip == null || animationDriver == null)) ||
         wallet == null ||
         defendedHall == null ||
         movement == null ||
-        siege == null ||
-        animationDriver == null)
+        siege == null)
         {
             Debug.LogError(
                 "EnemyHealth chưa được gán đủ tham chiếu.",
@@ -114,13 +114,14 @@ public class EnemyHealth : MonoBehaviour
             return;
         }
 
+        if (campaignAnimator != null) return;
         int deathState =
         Animator.StringToHash("Base Layer.Death");
 
         if (!visualAnimator.HasState(0, deathState))
         {
             Debug.LogError(
-                "Animator của Rotling chưa có state Death.",
+                "Animator của địch chưa có state Death.",
                 this
             );
 
@@ -167,7 +168,7 @@ public class EnemyHealth : MonoBehaviour
         CurrentHealth = Mathf.Max(0f, CurrentHealth - amount);
 
         Debug.Log(
-            $"Rotling còn {CurrentHealth}/{maxHealth} máu.",
+            $"{definition.DisplayName} còn {CurrentHealth}/{maxHealth} máu.",
             this
         );
 
@@ -202,18 +203,20 @@ public class EnemyHealth : MonoBehaviour
         siege.enabled = false;
 
         //Ngan script doi animation Death -> Walk || Attack
-        animationDriver.enabled = false;
-
         wallet.AddReward(bounty);
-        visualAnimator.speed = 1f;
-        visualAnimator.Play("Base Layer.Death", 0, 0f);
+        if (campaignAnimator == null)
+        {
+            animationDriver.enabled = false;
+            visualAnimator.speed = 1f;
+            visualAnimator.Play("Base Layer.Death", 0, 0f);
+        }
 
         StartCoroutine(HideAfterDeath());
     }
 
     private IEnumerator HideAfterDeath()
     {
-        yield return new WaitForSeconds(deathClip.length);
+        yield return new WaitForSeconds(campaignAnimator != null ? campaignAnimator.DeathDuration : deathClip.length);
 
         //Cho phep haon thanh lan cap nhat hinh anh cuoi
         yield return null;

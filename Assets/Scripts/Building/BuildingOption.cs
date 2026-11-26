@@ -15,6 +15,8 @@ public class BuildingOption
         {
             if(shopIcon!=null)return shopIcon;
             GameObject prefab=IsProducer?producer.gameObject:IsSupport?support.gameObject:tower!=null?tower.gameObject:null;
+            var campaign = prefab != null ? prefab.GetComponentInChildren<CampaignSpriteAnimator>(true) : null;
+            if (campaign != null) return campaign.PreviewSprite;
             SpriteRenderer visual=prefab!=null?prefab.GetComponentInChildren<SpriteRenderer>(true):null;
             return visual!=null?visual.sprite:null;
         }

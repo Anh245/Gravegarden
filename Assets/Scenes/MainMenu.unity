@@ -2307,7 +2307,25 @@ MonoBehaviour:
   quitButton: {fileID: 1316410145}
   helpPanel: {fileID: 2082862531}
   closeHelpButton: {fileID: 2043824572}
-  statusText: {fileID: 28654754}
+  statusText: {fileID: 1172643225}
+  demoGround: {fileID: 21300000, guid: 3c8658a9f2d3630468ad465d26ffb482, type: 3}
+  demoBuildings:
+  - {fileID: 6804213387979500906, guid: c191b533e0c7953419d02f485d320da5, type: 3}
+  - {fileID: 6930577777169581190, guid: 95a67cd0a7ae3ce49852acaae211cefd, type: 3}
+  - {fileID: 4268771511218811523, guid: 9056eafd35a16d644ba9da92e27aa949, type: 3}
+  - {fileID: 6841465135778686896, guid: 31c7a49d1fe7a6946abe6fb47188672b, type: 3}
+  - {fileID: -6323988193812967188, guid: 89dfaca92eecc4d4b819ef940170b5ab, type: 3}
+  - {fileID: 4485311516220716441, guid: 714d7275ef1bdf34da3beb5539dea49c, type: 3}
+  - {fileID: -3986804038277738078, guid: e7ffb62006e4fcf4c87d34bebd06d6e5, type: 3}
+  - {fileID: 7192116796081753507, guid: 489c87a4083416b4887badcbb81c44fd, type: 3}
+  - {fileID: -460085140, guid: 457a9fec011807d4880654c8685ade54, type: 3}
+  - {fileID: 6217559785002721449, guid: d12797aa813c6e644b4d2e525c5382ba, type: 3}
+  - {fileID: -2470460581120910571, guid: c889ee83a46d1d140a5522a3b8fb45a7, type: 3}
+  demoEnemies:
+  - {fileID: -350773885812749289, guid: 9e4a780143b74c242bb67cb5e7cd8f8a, type: 3}
+  - {fileID: 8793639957104055765, guid: a17186211ecde41459e1ba907aef24f6, type: 3}
+  - {fileID: 8793639957104055765, guid: 128fa70b37f074e4db854454b59cbd45, type: 3}
+  - {fileID: 8793639957104055765, guid: 0e75970c7bc027e419043631615849ca, type: 3}
 --- !u!4 &814962880
 Transform:
   m_ObjectHideFlags: 0
@@ -2723,7 +2741,7 @@ RectTransform:
   m_GameObject: {fileID: 1018468388}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.86, y: 0.86, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 495883774}
@@ -2737,7 +2755,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchoredPosition: {x: -195, y: 0}
   m_SizeDelta: {x: 1200, y: 674}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1018468390
@@ -3396,7 +3414,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: New Text
+  m_text: ""
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 635b643f8557bd84f99bb4667484d383, type: 2}
   m_sharedMaterial: {fileID: 3650376385533481445, guid: 635b643f8557bd84f99bb4667484d383, type: 2}

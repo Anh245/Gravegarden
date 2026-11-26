@@ -64,11 +64,15 @@ public class CollectAllController : MonoBehaviour
         buttonText.text=!valid?"Thu hoạch tất cả\nChưa thể nhận vào ví"
             :total>0?"Thu hoạch tất cả\n+"+total.ToString("N0",Vietnamese)+" xu":"Thu hoạch tất cả\nChưa có xu để thu";
     }
-    public void CollectAll()
+    public void CollectAll() => Collect(requireMultiple: true);
+
+    public void CollectOffline() => Collect(requireMultiple: false);
+
+    private void Collect(bool requireMultiple)
     {
         if(!CanCollect) return;
         Snapshot();
-        if(producers.Count<2) {Refresh();return;}
+        if(requireMultiple && producers.Count<2) {Refresh();return;}
         if(!HarvestMath.TryTotal(amounts,buildManager.CheckpointWallet.Banlance,out int expected,out _,out string error))
         {Show(error);Refresh();return;}
         if(expected<=0) {Show("Kho chưa có xu nguyên để thu.");Refresh();return;}

@@ -13,6 +13,9 @@ public class MixedWaveSetDefinition : ScriptableObject
         [SerializeField, Min(0.1f)] private float spawnInterval = 2f;
         [SerializeField, Min(0f)] private float startDelay;
 
+        [SerializeField, Min(0)] private int routeOverride;
+        public int RouteOverride => routeOverride;
+
         public GameObject EnemyPrefab => enemyPrefab;
         public int Count => count;
         public float SpawnInterval => spawnInterval;
@@ -36,10 +39,13 @@ public class MixedWaveSetDefinition : ScriptableObject
         public GameObject Prefab { get; }
         public float DelayBeforeSpawn { get; }
 
-        public SpawnInstruction(GameObject prefab, float delayBeforeSpawn)
+        public int RouteOverride { get; }
+
+        public SpawnInstruction(GameObject prefab, float delayBeforeSpawn, int routeOverride = 0)
         {
             Prefab = prefab;
             DelayBeforeSpawn = delayBeforeSpawn;
+            RouteOverride = routeOverride;
         }
     }
 
@@ -112,7 +118,7 @@ public class MixedWaveSetDefinition : ScriptableObject
                 for (int i = 0; i < group.Count; i++)
                 {
                     float delay = i == 0 ? group.StartDelay : group.SpawnInterval;
-                    entries.Add(new SpawnInstruction(prefab, delay));
+                    entries.Add(new SpawnInstruction(prefab, delay, group.RouteOverride));
                 }
             }
 

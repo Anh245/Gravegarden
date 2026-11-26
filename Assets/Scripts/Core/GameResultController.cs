@@ -1,4 +1,5 @@
 using UnityEngine;
+using TMPro;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -28,6 +29,13 @@ public class GameResultController : MonoBehaviour
     private bool initialized;
     private bool hasEnded;
     private bool isReloading;
+    private bool chapterPanelOpen;
+    private Button nextChapterButton;
+    private string nextChapter;
+    private float chapterTimeScale;
+    private TMP_Text victoryActionLabel;
+    private string originalVictoryAction;
+    public bool IsChapterPanelOpen => chapterPanelOpen;
 
     private void Awake()
     {
@@ -57,7 +65,21 @@ public class GameResultController : MonoBehaviour
         victoryPanel.SetActive(false);
         defeatPanel.SetActive(false);
 
-        victoryRetryButton.onClick.AddListener(RestartGame);
+        victoryActionLabel = victoryRetryButton.GetComponentInChildren<TMP_Text>(true);
+        if (victoryActionLabel != null) originalVictoryAction = victoryActionLabel.text;
+        nextChapter = CampaignChapter.NextScene(gameObject.scene.name);
+        if (!string.IsNullOrEmpty(nextChapter))
+        {
+            nextChapterButton = Instantiate(victoryRetryButton, victoryRetryButton.transform.parent);
+            var nextRect = (RectTransform)nextChapterButton.transform;
+            Vector2 position = nextRect.anchoredPosition;
+            nextRect.anchoredPosition = new Vector2(14, position.y - 77);
+            nextChapterButton.onClick = new Button.ButtonClickedEvent();
+            nextChapterButton.onClick.AddListener(OpenNextChapter);
+            var title = nextChapterButton.GetComponentInChildren<TMP_Text>(true);
+            if (title != null) title.text = "Chương tiếp theo";
+        }
+        victoryRetryButton.onClick.AddListener(VictoryAction);
         defeatRetryButton.onClick.AddListener(RestartGame);
 
         if (victoryMenuButton != null) victoryMenuButton.onClick.AddListener(ReturnToMenu);
@@ -77,6 +99,22 @@ public class GameResultController : MonoBehaviour
             return;
         }
 
+        if (waveDirector.ChapterVictoryPending)
+        {
+            if (!chapterPanelOpen)
+            {
+                CampaignChapter.Unlock(nextChapter);
+                chapterPanelOpen = true;
+                chapterTimeScale = Time.timeScale;
+                Time.timeScale = 0f;
+                buildManager.StopBuilding();
+                if (victoryActionLabel != null) victoryActionLabel.text = "Tiếp tục Vô tận";
+                victoryPanel.SetActive(true);
+                victoryPanel.transform.SetAsLastSibling();
+            }
+            return;
+        }
+
         if (waveDirector.HasCompletedAllWaves)
         {
             EndGame(true);
@@ -89,6 +127,7 @@ public class GameResultController : MonoBehaviour
             return;
 
         hasEnded = true;
+        if (victory) CampaignChapter.Unlock(nextChapter);
         GameAudio.Finish(victory);
 
         buildManager.StopBuilding();
@@ -112,6 +151,32 @@ public class GameResultController : MonoBehaviour
         );
     }
 
+    private void VictoryAction()
+    {
+        if (!chapterPanelOpen)
+        {
+            RestartGame();
+            return;
+        }
+        if (isReloading) return;
+        chapterPanelOpen = false;
+        Time.timeScale = chapterTimeScale > 0f ? chapterTimeScale : 1f;
+        victoryPanel.SetActive(false);
+        if (victoryActionLabel != null) victoryActionLabel.text = originalVictoryAction;
+        waveDirector.ContinueEndless();
+    }
+
+    private void OpenNextChapter()
+    {
+        if (isReloading || (!hasEnded && !chapterPanelOpen)) return;
+        string path = System.IO.Path.Combine(Application.persistentDataPath,
+            GardenCheckpointFormat.FileNameFor(CampaignChapter.Scenario(nextChapter)));
+        bool Validate(GardenSaveData data, out string message) =>
+            MenuCheckpointInfo.IsReadable(data, CampaignChapter.Scenario(nextChapter), out message);
+        bool hasSave = CheckpointFileStore.TryReadCheckpoint(path, Validate, out _, out _, out _);
+        Navigate(nextChapter, hasSave ? GardenEntryMode.ContinueCheckpoint : GardenEntryMode.NewGame);
+    }
+
     private void RestartGame()
     {
         if (!initialized || !hasEnded || isReloading)
@@ -122,7 +187,7 @@ public class GameResultController : MonoBehaviour
 
     private void ReturnToMenu()
     {
-        if (!initialized || !hasEnded || isReloading) return;
+        if (!initialized || (!hasEnded && !chapterPanelOpen) || isReloading) return;
         Navigate(mainMenuSceneName, GardenEntryMode.None);
     }
     private void Navigate(string scene, GardenEntryMode mode)
@@ -130,6 +195,7 @@ public class GameResultController : MonoBehaviour
         if (!SceneNavigator.TryLoad(scene, mode, out string error))
         { Debug.LogError(error, this); return; }
         isReloading = true;
+        if (nextChapterButton != null) nextChapterButton.interactable = false;
         victoryRetryButton.interactable = false;
         defeatRetryButton.interactable = false;
         if (victoryMenuButton != null) victoryMenuButton.interactable = false;
@@ -143,7 +209,7 @@ public class GameResultController : MonoBehaviour
         if (victoryRetryButton != null)
         {
             victoryRetryButton.onClick.RemoveListener(
-                RestartGame
+                VictoryAction
             );
         }
 
